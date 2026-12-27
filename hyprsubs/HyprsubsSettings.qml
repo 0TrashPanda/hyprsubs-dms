@@ -8,6 +8,20 @@ PluginSettings {
     pluginId: "hyprsubs"
 
     StyledText {
+        text: "Bar"
+        font.pixelSize: Theme.fontSizeLarge
+        font.weight: Font.Bold
+        color: Theme.surfaceText
+    }
+
+    ToggleSetting {
+        settingKey: "showNumbers"
+        label: "Show desktop numbers"
+        description: "Show each desktop's number in the bar. When off, every sub is a dot."
+        defaultValue: true
+    }
+
+    StyledText {
         text: "Super+Tab overview"
         font.pixelSize: Theme.fontSizeLarge
         font.weight: Font.Bold

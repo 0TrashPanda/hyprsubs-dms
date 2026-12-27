@@ -49,7 +49,7 @@ The ranges come from your Hyprland config: a workspace rule with a `monitor` for
 
 ## Look
 
-One pill per group, in group order. Inside each pill, the group's number and one dot per existing sub. The dots are left out when the group only has sub 1.
+One pill per group, in group order. Inside each pill, the group's number and one dot per existing sub. The dots are left out when the group only has sub 1. Turn off **Show desktop numbers** in the widget's settings to leave the numbers out; every sub is then a dot, also a lone sub 1.
 
 ```
 ( 1 )  ( 2 ● ○ ○ )  ( 3 ○ ○ )  ( 4 )      ▦

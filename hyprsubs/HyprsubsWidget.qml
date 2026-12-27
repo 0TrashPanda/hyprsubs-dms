@@ -16,6 +16,9 @@ PluginComponent {
     // Last state from the hyprsubs plugin (`hyprctl hyprsubs -j` shape), null until known.
     property var subsState: null
 
+    // Off: pills show only sub dots, also for a lone sub 1, so none is blank.
+    readonly property bool showNumbers: pluginData?.showNumbers ?? true
+
     readonly property string screenName: parentScreen?.name ?? ""
     readonly property int activeWs: (Hyprland.monitors?.values ?? []).find(m => m.name === screenName)?.activeWorkspace?.id ?? -1
     readonly property int activeGroup: Screens.groupOf(activeWs)
@@ -154,7 +157,7 @@ PluginComponent {
                             spacing: groupRow.dotGap
 
                             StyledText {
-                                visible: !groupPill.isGap
+                                visible: root.showNumbers && !groupPill.isGap
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: Screens.number(groupPill.modelData.group)
                                 font.pixelSize: Math.round(groupRow.pillHeight * 0.75)
@@ -162,9 +165,9 @@ PluginComponent {
                                 color: groupPill.dotColor
                             }
 
-                            // dots only when there is more than one sub, or the only one isn't sub 1
+                            // with numbers, dots only when there is more than one sub, or the only one isn't sub 1
                             Repeater {
-                                model: groupPill.modelData.subs.length === 1 && groupPill.modelData.subs[0] === 1 ? [] : groupPill.modelData.subs
+                                model: root.showNumbers && groupPill.modelData.subs.length === 1 && groupPill.modelData.subs[0] === 1 ? [] : groupPill.modelData.subs
 
                                 delegate: Rectangle {
                                     required property int modelData

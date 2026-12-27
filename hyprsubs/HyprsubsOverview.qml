@@ -7,6 +7,7 @@ import Quickshell.Hyprland
 import qs.Common
 import qs.Services
 import qs.Widgets
+import "Screens.js" as Screens
 
 // Grid overview of all groups (columns) and subs (stacked, sub 1 at the bottom).
 // `dms ipc call hyprsubs toggle` opens / closes it; arrows move, Enter or click jumps, Esc closes.
@@ -52,28 +53,34 @@ Item {
     property int selGroup: 1
     property int selIdx: 0
 
-    readonly property int minGroups: 10
+    readonly property int groupsPerScreen: 9
     readonly property real emptyWeight: 0.2
     readonly property real screenMargin: 12
     readonly property real panelPadding: 10
     readonly property real gap: 6
 
-    readonly property var targetScreen: {
-        const name = Hyprland.focusedMonitor?.name;
-        return Quickshell.screens.find(s => s.name === name) ?? Quickshell.screens[0] ?? null;
-    }
+    // Set on opening, so the overview stays put when the mouse moves to another screen.
+    property string screenName: ""
+    readonly property var targetScreen: Quickshell.screens.find(s => s.name === screenName) ?? null
+    readonly property int activeWs: (Hyprland.monitors?.values ?? []).find(m => m.name === screenName)?.activeWorkspace?.id ?? -1
 
-    // One entry per column: 1..max(10, highest used group).
+    // One entry per column, only this screen's: its nine groups, plus any that came from a
+    // screen that is gone.
     readonly property var columns: {
         const byGroup = {};
-        let maxGroup = minGroups;
-        for (const g of (subsState?.groups ?? [])) {
+        const current = Screens.groupOf(activeWs);
+        const base = screenBase;
+        const numbers = [];
+        for (let n = 1; n <= groupsPerScreen; ++n)
+            numbers.push(base + n);
+        for (const g of Screens.groupsOn(subsState, Hyprland.workspaces?.values ?? [], screenName, Hyprland.focusedMonitor?.name)) {
             byGroup[g.group] = g;
-            maxGroup = Math.max(maxGroup, g.group);
+            if (!numbers.includes(g.group))
+                numbers.push(g.group);
         }
-        const current = subsState?.current?.group ?? -1;
+        numbers.sort((a, b) => a - b);
         const out = [];
-        for (let n = 1; n <= maxGroup; ++n) {
+        for (const n of numbers) {
             const g = byGroup[n];
             const used = !!g && g.windows > 0;
             out.push({
@@ -83,6 +90,13 @@ Item {
             });
         }
         return out;
+    }
+
+    // First group of this screen's range, minus one. Hyprland's rules know it even when the screen
+    // shows a desktop of another range.
+    readonly property int screenBase: {
+        const rule = (HyprlandService.workspaceRules ?? []).find(r => r.monitor === screenName && /^\d+$/.test(r.workspaceString));
+        return Screens.base(rule ? Screens.groupOf(Number(rule.workspaceString)) : Math.max(0, Screens.groupOf(activeWs)));
     }
 
     function dispatch(action, arg) {
@@ -185,7 +199,7 @@ Item {
     }
 
     function colFor(group) {
-        return columns[group - 1] ?? null;
+        return columns.find(c => c.group === group) ?? null;
     }
 
     function openOverview() {
@@ -193,11 +207,14 @@ Item {
         Hyprland.refreshWorkspaces();
         Hyprland.refreshMonitors();
 
-        const cur = subsState?.current;
-        if (cur) {
-            selGroup = cur.group;
-            const col = colFor(cur.group);
-            selIdx = slotForSub(col, cur.sub);
+        screenName = Hyprland.focusedMonitor?.name ?? Quickshell.screens[0]?.name ?? "";
+        const group = Screens.groupOf(activeWs);
+        if (group > 0) {
+            selGroup = group;
+            selIdx = slotForSub(colFor(group), Math.floor(activeWs / 100) + 1);
+        } else {
+            selGroup = screenBase + 1;
+            selIdx = 0;
         }
         open = true;
     }
@@ -216,9 +233,9 @@ Item {
     }
 
     function moveGroup(dir) {
-        const n = Math.max(1, Math.min(columns.length, selGroup + dir));
-        selGroup = n;
-        const col = colFor(n);
+        const at = columns.findIndex(c => c.group === selGroup);
+        const col = columns[Math.max(0, Math.min(columns.length - 1, at + dir))];
+        selGroup = col.group;
         // land on the same row, clamped
         selIdx = Math.max(0, Math.min(selIdx, slotCount(col) - 1));
     }
@@ -254,7 +271,11 @@ Item {
         command: ["hyprctl", "hyprsubs", "-j"]
         running: true
         stdout: StdioCollector {
-            onStreamFinished: root.applyState(text)
+            onStreamFinished: {
+                root.subsState = null; // stays null when the plugin isn't loaded (any more)
+                if (text.trim().startsWith("{"))
+                    root.applyState(text);
+            }
         }
     }
 
@@ -408,9 +429,7 @@ Item {
                     else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                         root.commit();
                     else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9)
-                        root.selGroup = event.key - Qt.Key_0;
-                    else if (event.key === Qt.Key_0)
-                        root.selGroup = 10;
+                        root.selGroup = root.screenBase + event.key - Qt.Key_0;
                     else
                         return;
                     event.accepted = true;
@@ -457,7 +476,7 @@ Item {
 
                             required property var modelData
 
-                            readonly property bool isCurrent: root.subsState?.current?.workspace === modelData.ws
+                            readonly property bool isCurrent: root.activeWs === modelData.ws
                             readonly property bool isSelected: root.selGroup === modelData.group && root.selIdx === modelData.idx
                             readonly property bool isDropTarget: panel.dropCell?.ws === modelData.ws
 
@@ -480,7 +499,7 @@ Item {
                             StyledText {
                                 anchors.centerIn: parent
                                 visible: modelData.exists || !modelData.occupied || root.emptyNumbers
-                                text: modelData.occupied ? `${modelData.group}.${modelData.sub}` : modelData.group
+                                text: modelData.occupied ? `${Screens.number(modelData.group)}.${modelData.sub}` : Screens.number(modelData.group)
                                 font.pixelSize: Math.max(12, Math.min(parent.width * 0.4, parent.height * 0.5))
                                 font.weight: Font.DemiBold
                                 color: Theme.withAlpha(Theme.surfaceText, modelData.exists ? 0.2 : 0.1)

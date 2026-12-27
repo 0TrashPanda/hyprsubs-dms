@@ -27,17 +27,33 @@ git -C ~/.local/src/hyprsubs-dms pull
 dms ipc call plugins reload hyprsubs
 ```
 
+This is the `two-screens` branch: add `-b two-screens` to the `git clone` above to get it. See [Multiple screens](#multiple-screens) for the setup it expects.
+
 To uninstall, disable the plugin, delete the symlink and put the workspace switcher back.
 
 ---
 
+## Multiple screens
+
+Each screen's bar and overview show only the groups on that screen. This branch assumes every screen has its own range of ten group numbers, of which it uses nine:
+
+| Screen | Groups | Shown as |
+|---|---|---|
+| first | 1-9 | 1-9 |
+| second | 11-19 | 1-9 |
+| third | 21-29 | 1-9 |
+
+The ranges come from your Hyprland config: a workspace rule with a `monitor` for each workspace, and binds that add the screen's offset. If you use groups 10 and up on a single screen, use the `main` branch: here group 12 is shown as 2.
+
+**Workspace names must be unique.** Don't give workspaces on different screens the same `default_name` (such as `1` for both 1 and 11). Quickshell looks workspaces up by name when they are created, so a duplicate overwrites the other screen's workspace and the bars show the wrong groups. Leave `default_name` out: the widget gets its numbers from the workspace IDs.
+
 ## Look
 
-One pill per group, in group order. Inside each pill, one dot per existing sub. No group or sub numbers.
+One pill per group, in group order. Inside each pill, the group's number and one dot per existing sub. The dots are left out when the group only has sub 1.
 
 ```
-( ○ )  ( ● ○ ○ )  ( ○ ○ )  ( ○ )      ▦
-  1        2         3       4        row mode on
+( 1 )  ( 2 ● ○ ○ )  ( 3 ○ ○ )  ( 4 )      ▦
+                                          row mode on
 ```
 
 - **Dots** are in sub order, left to right (sub 1 first), whatever `subs_above` is set to.
@@ -48,10 +64,10 @@ One pill per group, in group order. Inside each pill, one dot per existing sub. 
 
 ## Which groups are shown
 
-- Groups that have at least one window, plus the group you are on (even if it's empty).
+- Groups that have at least one window, plus the group the screen is showing (even if it's empty).
 - This is the same set that the horizontal swipe moves between, so the bar matches what a swipe will do.
 - Inside a shown group, **every existing sub** is drawn, empty ones included. That means the current empty sub, plus any sub kept alive by a persistent workspace rule.
-- Only the focused monitor, like the plugin. Other monitors' bars show the same state.
+- Only the groups on the bar's own screen, see [Multiple screens](#multiple-screens).
 
 ## Row mode indicator
 
@@ -79,7 +95,7 @@ If the first query fails (hyprsubs not loaded), the widget stays hidden instead 
 
 ## Packaging
 
-- The DMS plugin is the `hyprsubs/` directory (`plugin.json` + `HyprsubsWidget.qml`), following the DMS plugin layout (`PLUGINS/README.md` in the DMS tree). See [Install](#install).
+- The DMS plugin is the `hyprsubs/` directory (`plugin.json` + the QML files and `Screens.js`), following the DMS plugin layout (`PLUGINS/README.md` in the DMS tree). See [Install](#install).
 - No settings UI in v1.
 
 ## Not in v1

@@ -6,6 +6,7 @@ import qs.Common
 import qs.Services
 import qs.Widgets
 import qs.Modules.Plugins
+import "Screens.js" as Screens
 
 PluginComponent {
     id: root
@@ -15,22 +16,29 @@ PluginComponent {
     // Last state from the hyprsubs plugin (`hyprctl hyprsubs -j` shape), null until known.
     property var subsState: null
 
-    // Groups to draw: the ones with windows, plus the current one, as pills. Every empty group
-    // number left of the last pill is a small dot (a 4-finger swipe stops there).
+    readonly property string screenName: parentScreen?.name ?? ""
+    readonly property int activeWs: (Hyprland.monitors?.values ?? []).find(m => m.name === screenName)?.activeWorkspace?.id ?? -1
+    readonly property int activeGroup: Screens.groupOf(activeWs)
+
+    // Groups to draw, only this screen's: the ones with windows, plus the one it shows, as pills.
+    // Every empty group number left of the last pill in the same range is a small dot.
     readonly property var shownGroups: {
         if (!subsState)
             return [];
-        const current = subsState.current ? subsState.current.group : -1;
-        const pills = subsState.groups.filter(g => g.windows > 0 || g.group === current);
-        const last = pills.reduce((max, g) => Math.max(max, g.group), 0);
+        const pills = Screens.groupsOn(subsState, Hyprland.workspaces?.values ?? [], screenName, Hyprland.focusedMonitor?.name).filter(g => g.windows > 0 || g.group === activeGroup);
 
         const items = [];
-        for (let n = 1; n <= last; n++)
-            items.push(pills.find(g => g.group === n) ?? {
-                "group": n,
-                "subs": [],
-                "gap": true
-            });
+        let previous = 0;
+        for (const pill of pills) {
+            for (let n = Math.max(previous, Screens.base(pill.group)) + 1; n < pill.group; n++)
+                items.push({
+                    "group": n,
+                    "subs": [],
+                    "gap": true
+                });
+            items.push(pill);
+            previous = pill.group;
+        }
         return items;
     }
 
@@ -62,7 +70,11 @@ PluginComponent {
         command: ["hyprctl", "hyprsubs", "-j"]
         running: true
         stdout: StdioCollector {
-            onStreamFinished: root.applyState(text)
+            onStreamFinished: {
+                root.subsState = null; // stays null when the plugin isn't loaded (any more)
+                if (text.trim().startsWith("{"))
+                    root.applyState(text);
+            }
         }
     }
 
@@ -111,8 +123,8 @@ PluginComponent {
 
                         readonly property var modelData: slot.modelData
                         readonly property bool isGap: modelData.gap === true
-                        readonly property bool isCurrent: root.subsState?.current?.group === modelData.group
-                        readonly property int currentSub: isCurrent ? root.subsState.current.sub : -1
+                        readonly property bool isCurrent: root.activeGroup === modelData.group
+                        readonly property int currentSub: isCurrent ? Math.floor(root.activeWs / 100) + 1 : -1
                         readonly property color dotColor: isCurrent ? Theme.primaryText : Theme.surfaceText
 
                         x: slot.leadingSpace
@@ -141,14 +153,25 @@ PluginComponent {
                             anchors.centerIn: parent
                             spacing: groupRow.dotGap
 
+                            StyledText {
+                                visible: !groupPill.isGap
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: Screens.number(groupPill.modelData.group)
+                                font.pixelSize: Math.round(groupRow.pillHeight * 0.75)
+                                font.weight: Font.Medium
+                                color: groupPill.dotColor
+                            }
+
+                            // dots only when there is more than one sub, or the only one isn't sub 1
                             Repeater {
-                                model: groupPill.modelData.subs
+                                model: groupPill.modelData.subs.length === 1 && groupPill.modelData.subs[0] === 1 ? [] : groupPill.modelData.subs
 
                                 delegate: Rectangle {
                                     required property int modelData
 
                                     readonly property bool isCurrentSub: modelData === groupPill.currentSub
 
+                                    anchors.verticalCenter: parent.verticalCenter
                                     width: groupRow.dotSize
                                     height: groupRow.dotSize
                                     radius: width / 2

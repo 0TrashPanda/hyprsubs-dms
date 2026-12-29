@@ -57,6 +57,15 @@ PluginComponent {
             Hyprland.dispatch(`hyprsubs:${action} ${arg}`);
     }
 
+    // Same as SUPER + N, or SUPER + CTRL + N (new sub) while Ctrl is held. The plugin checks for Ctrl:
+    // the bar has no keyboard focus, so mouse.modifiers is always empty here.
+    function clickGroup(group) {
+        if (HyprlandService.luaConfigActive) // older hyprsubs builds have no click action
+            Hyprland.dispatch(`(hl.plugin.hyprsubs.click or hl.plugin.hyprsubs.group)(${group})`);
+        else
+            dispatch("click", group);
+    }
+
     function applyState(json) {
         try {
             const parsed = JSON.parse(json);
@@ -190,7 +199,7 @@ PluginComponent {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.dispatch("group", groupPill.modelData.group)
+                            onClicked: root.clickGroup(groupPill.modelData.group)
                         }
                     }
                 }

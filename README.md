@@ -77,7 +77,9 @@ One pill per group, in group order. Inside each pill, the group's number and one
 
 ## Mouse
 
-- **Click a pill:** `hyprsubs:group N` (or `hl.plugin.hyprsubs.group(N)` with a Lua config), the same as `SUPER + N`. That means the group's last-used sub, or cycling to the next sub when you're already in that group.
+- **Click a pill:** the same as `SUPER + N`. That means the group's last-used sub, or cycling to the next sub when you're already in that group.
+- **Ctrl + click a pill:** creates a new empty sub in that group and goes there, the same as `SUPER + CTRL + N`.
+- Both run `hyprsubs:click N` (or `hl.plugin.hyprsubs.click(N)` with a Lua config); the plugin checks whether Ctrl is held, because the bar can't see it without keyboard focus. This needs a hyprsubs build with the `click` action. With an older one, a Lua config falls back to a plain click; with a hyprlang config clicks do nothing.
 - No scroll handling. There's no per-dot click either: clicking anywhere on the pill counts as clicking the group.
 
 ## Data
